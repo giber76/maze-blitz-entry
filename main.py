@@ -1,19 +1,167 @@
 import os
 import sys
 
-# Cells that can be stepped on: '.' (46), 'S' (83), 'E' (69).
-# Everything else ('#', newline, digits, space) is a wall.
-_OPEN = bytes(1 if c in (46, 83, 69) else 0 for c in range(256))
+# A maze is copied into a flat grid padded with '#' on all sides, so
+# every neighbour index of a grid cell lands on a real byte and the
+# border reads as a wall: no bounds checks in the search loops.
+# The padded grid holds only '.', '#', 'S' and 'E', so a wall test is
+# one byte comparison (g[v] != 35). Stride is cols+2; neighbours are
+# +/-1 and +/-stride.
+
+
+def _solve_plain(g, s, e, w, n):
+    """Layer-by-layer BFS from S; E is reported when first popped."""
+    dist = [-1] * n
+    dist[s] = 0
+    cur = [s]
+    d = 0
+    while cur:
+        d += 1
+        nxt = []
+        ap = nxt.append
+        for u in cur:
+            if u == e:
+                return d - 1
+            v = u - 1
+            if dist[v] < 0 and g[v] != 35:
+                dist[v] = d
+                ap(v)
+            v = u + 1
+            if dist[v] < 0 and g[v] != 35:
+                dist[v] = d
+                ap(v)
+            v = u - w
+            if dist[v] < 0 and g[v] != 35:
+                dist[v] = d
+                ap(v)
+            v = u + w
+            if dist[v] < 0 and g[v] != 35:
+                dist[v] = d
+                ap(v)
+        cur = nxt
+    return -1
+
+
+def _solve_bi(g, s, e, w, n):
+    """Bidirectional layer-by-layer BFS.
+
+    One distance array, sign-encoded: >0 is S-distance+1, <0 is
+    -(E-distance+1), 0 unvisited, so one lookup per neighbour serves
+    the unvisited check, the wall check and the meeting check. The
+    side with the smaller depth expands; the loop stops once the two
+    depths sum to the best meeting found, since no shorter path can
+    still be undiscovered then.
+    """
+    dist = [0] * n
+    dist[s] = 1
+    dist[e] = -1
+    fs = [s]
+    fe = [e]
+    dfs = 0
+    dfe = 0
+    best = 1 << 30
+    while fs and fe and dfs + dfe < best:
+        if dfs + 1 < best and (dfe + 1 >= best or dfs <= dfe):
+            d = dfs + 1
+            d1 = d + 1
+            nxt = []
+            ap = nxt.append
+            for u in fs:
+                v = u - 1
+                dv = dist[v]
+                if dv == 0:
+                    if g[v] != 35:
+                        dist[v] = d1
+                        ap(v)
+                elif dv < 0:
+                    c = d - dv - 1
+                    if c < best:
+                        best = c
+                v = u + 1
+                dv = dist[v]
+                if dv == 0:
+                    if g[v] != 35:
+                        dist[v] = d1
+                        ap(v)
+                elif dv < 0:
+                    c = d - dv - 1
+                    if c < best:
+                        best = c
+                v = u - w
+                dv = dist[v]
+                if dv == 0:
+                    if g[v] != 35:
+                        dist[v] = d1
+                        ap(v)
+                elif dv < 0:
+                    c = d - dv - 1
+                    if c < best:
+                        best = c
+                v = u + w
+                dv = dist[v]
+                if dv == 0:
+                    if g[v] != 35:
+                        dist[v] = d1
+                        ap(v)
+                elif dv < 0:
+                    c = d - dv - 1
+                    if c < best:
+                        best = c
+            fs = nxt
+            dfs = d
+        else:
+            d = dfe + 1
+            d1 = -(d + 1)
+            nxt = []
+            ap = nxt.append
+            for u in fe:
+                v = u - 1
+                dv = dist[v]
+                if dv == 0:
+                    if g[v] != 35:
+                        dist[v] = d1
+                        ap(v)
+                elif dv > 0:
+                    c = d + dv - 1
+                    if c < best:
+                        best = c
+                v = u + 1
+                dv = dist[v]
+                if dv == 0:
+                    if g[v] != 35:
+                        dist[v] = d1
+                        ap(v)
+                elif dv > 0:
+                    c = d + dv - 1
+                    if c < best:
+                        best = c
+                v = u - w
+                dv = dist[v]
+                if dv == 0:
+                    if g[v] != 35:
+                        dist[v] = d1
+                        ap(v)
+                elif dv > 0:
+                    c = d + dv - 1
+                    if c < best:
+                        best = c
+                v = u + w
+                dv = dist[v]
+                if dv == 0:
+                    if g[v] != 35:
+                        dist[v] = d1
+                        ap(v)
+                elif dv > 0:
+                    c = d + dv - 1
+                    if c < best:
+                        best = c
+            fe = nxt
+            dfe = d
+    return best if best < 1 << 30 else -1
 
 
 def _solve_one(data, pos, rows, cols):
-    """Shortest 4-directional path length from S to E, or -1.
-
-    The maze is copied into a flat grid padded with '#' on all sides,
-    so every neighbour index of a grid cell lands on a real byte and
-    the border reads as a wall: no bounds checks in the search loop.
-    Stride is cols+2; neighbours are +/-1 and +/-stride.
-    """
+    """Shortest 4-directional path length from S to E, or -1."""
     w = cols + 2
     n = (rows + 2) * w
     grid = bytearray(b"#" * n)
@@ -23,43 +171,22 @@ def _solve_one(data, pos, rows, cols):
         grid[(r + 1) * w + 1:(r + 1) * w + 1 + cols] = data[a:a + cols]
     s = grid.find(b"S")
     e = grid.find(b"E")
-    dist = [-1] * n
-    dist[s] = 0
-    cur = [s]
-    d = 0
-    g = grid
-    open_ = _OPEN
-    while cur:
-        d += 1
-        nxt = []
-        ap = nxt.append
-        for u in cur:
-            v = u - 1
-            if open_[g[v]] and dist[v] < 0:
-                if v == e:
-                    return d
-                dist[v] = d
-                ap(v)
-            v = u + 1
-            if open_[g[v]] and dist[v] < 0:
-                if v == e:
-                    return d
-                dist[v] = d
-                ap(v)
-            v = u - w
-            if open_[g[v]] and dist[v] < 0:
-                if v == e:
-                    return d
-                dist[v] = d
-                ap(v)
-            v = u + w
-            if open_[g[v]] and dist[v] < 0:
-                if v == e:
-                    return d
-                dist[v] = d
-                ap(v)
-        cur = nxt
-    return -1
+    # Wall-heavy mazes (corridors, dense walls) are fastest with a
+    # plain BFS: bidirectional search visits the same cells there at
+    # higher per-cell cost. Open mazes and walled-off exits are
+    # fastest bidirectional: it explores about half the cells, and
+    # stops as soon as the trapped side's frontier empties. The cut
+    # is at 35% walls; near it both are equally fast, so a wrong
+    # pick there costs nothing.
+    rs = sorted({0, 1, rows // 4, rows // 4 + 1,
+                 rows // 2, rows // 2 + 1, rows - 2, rows - 1}
+                & set(range(rows)))
+    swalls = 0
+    for r in rs:
+        swalls += grid[(r + 1) * w + 1:(r + 1) * w + 1 + cols].count(35)
+    if swalls * 20 > 7 * len(rs) * cols:
+        return _solve_plain(grid, s, e, w, n)
+    return _solve_bi(grid, s, e, w, n)
 
 
 def solve(data):
@@ -93,9 +220,7 @@ def main():
         ins = [nm for nm in names if nm.endswith(".in")]
         if ins:
             in_path = os.path.join("/input", ins[0])
-            out_path = os.path.join(
-                "/output", ins[0][:-3] + ".out"
-            )
+            out_path = os.path.join("/output", ins[0][:-3] + ".out")
     if in_path is None:
         raw = sys.stdin.buffer.read()
         sys.stdout.write(solve(raw))
