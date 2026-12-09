@@ -213,14 +213,19 @@ def main():
         in_path = sys.argv[1]
         out_path = sys.argv[2] if len(sys.argv) > 2 else None
     else:
+        # The harness mounts the case at /input and collects /output;
+        # on the process driver those mounts are host directories named
+        # by MAKEFUN_INPUT_DIR / MAKEFUN_OUTPUT_DIR instead.
+        in_dir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
+        out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
         try:
-            names = os.listdir("/input")
+            names = os.listdir(in_dir)
         except OSError:
             names = []
         ins = [nm for nm in names if nm.endswith(".in")]
         if ins:
-            in_path = os.path.join("/input", ins[0])
-            out_path = os.path.join("/output", ins[0][:-3] + ".out")
+            in_path = os.path.join(in_dir, ins[0])
+            out_path = os.path.join(out_dir, ins[0][:-3] + ".out")
     if in_path is None:
         raw = sys.stdin.buffer.read()
         sys.stdout.write(solve(raw))
@@ -231,7 +236,7 @@ def main():
     if out_path is None:
         sys.stdout.write(result)
         return
-    os.makedirs("/output", exist_ok=True)
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     with open(out_path, "w") as f:
         f.write(result)
 
