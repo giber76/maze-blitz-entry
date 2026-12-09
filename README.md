@@ -1,6 +1,8 @@
 # 64-Maze Blitz: Fastest Python Solver Wins
 
 [![make.fun · u-bryanphan-64-maze-blitz-fastest-python-solver-wins-c2420142](https://make.fun/badge/u-bryanphan-64-maze-blitz-fastest-python-solver-wins-c2420142.svg)](https://make.fun/bounty/u-bryanphan-64-maze-blitz-fastest-python-solver-wins-c2420142?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-64-maze-blitz-fastest-python-solver-wins-c2420142)
+[![rank](https://make.fun/badge/u-bryanphan-64-maze-blitz-fastest-python-solver-wins-c2420142/giber76/maze-blitz-entry/rank.svg)](https://make.fun/bounty/u-bryanphan-64-maze-blitz-fastest-python-solver-wins-c2420142/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-64-maze-blitz-fastest-python-solver-wins-c2420142)
+[![reward](https://make.fun/badge/u-bryanphan-64-maze-blitz-fastest-python-solver-wins-c2420142/giber76/maze-blitz-entry/reward.svg)](https://make.fun/bounty/u-bryanphan-64-maze-blitz-fastest-python-solver-wins-c2420142?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-64-maze-blitz-fastest-python-solver-wins-c2420142)
 
 Write main.py in Python that reads a batch of 2D grid mazes from /input/<id>.in and writes one line per maze to /output/<id>.out: the minimum number of 4-directional steps from 'S' to 'E', or -1 if unreachable. Line 1 is integer T (1..64). Each maze begins with 'R C' (2 <= R, C <= 120), followed by R lines of C characters: '.' open, '#' wall, 'S' start, 'E' exit. Pass every hidden test under 0.75 seconds; fastest total CPU time wins.
 
